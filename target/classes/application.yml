@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  redis:
+    host: ${REDIS_HOST:localhost}  # 默认为localhost
+    port: ${REDIS_PORT:6379}       # 默认为6379
+    lettuce:
+      pool:
+        max-active: 8 #最大链接
+        max-idle: 8 #最大空闲链接
+        min-idle: 0 #最小空闲连接
+        max-wait: 100 #连接等待时间
+  profiles:
+    active: dev
+  main:
+    allow-circular-references: true
+  datasource:
+    druid:
+      driver-class-name: ${sky.datasource.driver-class-name}
+      url: jdbc:mysql://${sky.datasource.host}:${sky.datasource.port}/${sky.datasource.database}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+      username: ${sky.datasource.username}
+      password: ${sky.datasource.password}
+
+# MyBatis-Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.example.product_shop.pojo
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: AUTO
+      logic-delete-field: isDeleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+logging:
+  level:
+    com:
+      sky:
+        mapper: debug
+        service: info
+        controller: info
+
+product:
+  jwt:
+    admin-secret-key: ${JWT_SECRET_KEY:}  # 从环境变量获取JWT密钥
+    admin-ttl: 720000000
+    admin-token-name: token
+  alioss:
+    endpoint: ${sky.alioss.endpoint}
+    access-key-id: ${sky.alioss.access-key-id}
+    access-key-secret: ${sky.alioss.access-key-secret}
+    bucket-name: ${sky.alioss.bucket-name}

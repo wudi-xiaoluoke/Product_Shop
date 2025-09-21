@@ -1,0 +1,50 @@
+server:
+  port: 8080
+
+spring:
+  profiles:
+    active: dev
+  main:
+    allow-circular-references: true
+  datasource:
+    druid:
+      driver-class-name: ${sky.datasource.driver-class-name}
+      url: jdbc:mysql://${sky.datasource.host}:${sky.datasource.port}/${sky.datasource.database}?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+      username: ${sky.datasource.username}
+      password: ${sky.datasource.password}
+
+# MyBatis-Plus配置（替换原mybatis配置）
+mybatis-plus:
+  mapper-locations: classpath:mapper/**/*.xml  # Mapper XML文件路径（不变，与原一致）
+  type-aliases-package: com.example.product_shop.pojo  # 实体类包路径（不变）
+  configuration:
+    map-underscore-to-camel-case: true  # 自动驼峰命名转换（MP默认开启，可省略）
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl  # 可选：打印SQL日志（调试用）
+  global-config:
+    db-config:
+      id-type: AUTO  # 主键策略（AUTO=自增，与你的Voucher表主键一致）
+      logic-delete-field: isDeleted  # 可选：逻辑删除字段（如用物理删除，可省略）
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+logging:
+  level:
+    com:
+      sky:
+        mapper: debug
+        service: info
+        controller: info
+
+product:
+  jwt:
+    # 设置jwt签名加密时使用的秘钥
+    admin-secret-key: itcast123456
+    # 设置jwt过期时间
+    admin-ttl: 720000000
+    # 设置前端传递过来的令牌名称
+    admin-token-name: token
+  alioss:
+    endpoint: ${sky.alioss.endpoint}
+    access-key-id: ${sky.alioss.access-key-id}
+    access-key-secret: ${sky.alioss.access-key-secret}
+    bucket-name:  ${sky.alioss.bucket-name}

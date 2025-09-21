@@ -1,0 +1,13 @@
+sky:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    host: ${DB_HOST:localhost}
+    port: ${DB_PORT:3306}
+    database: product_db
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}  # 从环境变量获取数据库密码
+  alioss:
+    endpoint: ${ALIOSS_ENDPOINT:oss-cn-beijing.aliyuncs.com}
+    access-key-id: ${ALIOSS_ACCESS_KEY_ID:}  # 从环境变量获取
+    access-key-secret: ${ALIOSS_ACCESS_KEY_SECRET:}  # 从环境变量获取
+    bucket-name: ${ALIOSS_BUCKET_NAME:skyout-itheima}
