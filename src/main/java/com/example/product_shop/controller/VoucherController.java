@@ -6,6 +6,7 @@ import com.example.product_shop.pojo.Result;
 import com.example.product_shop.pojo.Voucher;
 import com.example.product_shop.service.VoucherService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -15,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 @RestController
 @RequestMapping("api/voucher")
 public class VoucherController {
+
     @Autowired
     private VoucherService voucherService;
 
@@ -37,5 +39,20 @@ public class VoucherController {
 
         // 调用 MyBatis-Plus 的 list 方法查询
         return Result.success(voucherService.list(queryWrapper));
+    }
+
+    /**
+     * 抢秒杀卷
+     */
+
+    @PostMapping("/put/{vouCherId}")
+    public Result getVoucher(@PathVariable Long vouCherId ){
+        boolean voucher = voucherService.getVoucher(vouCherId);
+        if (voucher){
+            return Result.success();
+        }else{
+            return Result.error("秒杀卷已空");
+        }
+
     }
 }
