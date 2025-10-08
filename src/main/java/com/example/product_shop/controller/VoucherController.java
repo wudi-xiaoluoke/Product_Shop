@@ -5,7 +5,9 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.example.product_shop.pojo.Result;
 import com.example.product_shop.pojo.Voucher;
 import com.example.product_shop.service.VoucherService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,12 +15,16 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static net.sf.jsqlparser.util.validation.metadata.NamedObject.database;
+@Slf4j
 @RestController
 @RequestMapping("api/voucher")
 public class VoucherController {
 
     @Autowired
     private VoucherService voucherService;
+    @Autowired
+    private RedisTemplate redisTemplate;
 
     //创建秒杀卷
     @PostMapping
@@ -36,9 +42,16 @@ public class VoucherController {
         QueryWrapper<Voucher> queryWrapper = new QueryWrapper<>();
         // 假设秒杀券的类型字段为 type，且值为 1 代表秒杀券
         queryWrapper.eq("type", 1); // 只查询类型为秒杀券的数据
-
+        List<Voucher> list = voucherService.list(queryWrapper);
+        for (Voucher voucher : list) {
+            Object o = redisTemplate.opsForValue().get("voucher:" + voucher.getId());
+            if (o == null){
+                //如果redis中没有查到这个优惠卷 就将这个优惠卷信息写入redis中
+                redisTemplate.opsForValue().set("voucher:"+voucher.getId(),voucher.getVoucherNumber());
+            }
+        }
         // 调用 MyBatis-Plus 的 list 方法查询
-        return Result.success(voucherService.list(queryWrapper));
+        return Result.success(list);
     }
 
     /**
@@ -47,7 +60,8 @@ public class VoucherController {
 
     @PostMapping("/put/{vouCherId}")
     public Result getVoucher(@PathVariable Long vouCherId ){
-        boolean voucher = voucherService.getVoucher(vouCherId);
+        Long userId = 1l;
+        boolean voucher = voucherService.getVoucher(vouCherId,userId);
         if (voucher){
             return Result.success();
         }else{

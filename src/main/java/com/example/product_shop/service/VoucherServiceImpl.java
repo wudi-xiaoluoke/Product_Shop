@@ -4,77 +4,111 @@ package com.example.product_shop.service;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.example.product_shop.Mapper.VoucherMapper;
 import com.example.product_shop.Mapper.userVoucherMapper;
+import com.example.product_shop.common.RedisListQueue;
 import com.example.product_shop.pojo.Voucher;
-import net.bytebuddy.asm.Advice;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.scripting.ScriptSource;
+import org.springframework.scripting.support.ResourceScriptSource;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 
 @Service
 public class VoucherServiceImpl extends ServiceImpl<VoucherMapper, Voucher> implements VoucherService {
-    private static final String VOUCHER_SUCCESS_STREAM = "stream:voucher:success";
-    @Autowired
 
-    private RedisTemplate<String,Object> redisTemplate;
+    @Autowired
+    private RedisTemplate<String, Object> redisTemplate;
+
     @Autowired
     private VoucherMapper voucherMapper;
+
     @Autowired
     private userVoucherMapper userVoucherMapper;
+
+    @Autowired
+    private RedisListQueue redisListQueue;
+
+    // Lua脚本执行结果常量
+    private static final Long SUCCESS = 1L;
+
     @Override
     public boolean save(Voucher voucher) {
-        // 强制设置当前时间，覆盖null值（无论自动填充是否生效）
+        // 强制设置当前时间
         LocalDateTime now = LocalDateTime.now();
         voucher.setCreateTime(now);
         voucher.setUpdateTime(now);
 
-        // 调用父类保存方法
-        return super.save(voucher);
+        boolean result = super.save(voucher);
+
+        // 如果是秒杀券，初始化Redis库存
+        if (result && voucher.getType() == 1) {
+            redisTemplate.opsForValue().set("voucher:" + voucher.getId(), voucher.getVoucherNumber());
+        }
+        return result;
     }
 
-    //抢购秒杀卷
+    // 抢购秒杀券
     @Override
-    public boolean getVoucher(Long voucherId) {
-        String Key = "voucher:"+voucherId;
-//        redisTemplate.opsForValue().set(Key,voucherMapper.getvoucherNumber());
-        Long currentStock = redisTemplate.opsForValue().decrement(Key);
-        if (currentStock < 0 || currentStock == null){
-            //库存异常，回滚
-            redisTemplate.opsForValue().increment(Key);
-            return false;
+    public boolean getVoucher(Long voucherId, Long userId) {
+        // 1. 先检查Redis中是否存在该秒杀券库存
+        String stockKey = "voucher:" + voucherId;
+        Object stock = redisTemplate.opsForValue().get(stockKey);
+        if (stock == null) {
+            // 从数据库加载库存并同步到Redis
+            Voucher voucher = getById(voucherId);
+            if (voucher == null || voucher.getVoucherNumber() <= 0) {
+                return false; // 库存不存在或已为0
+            }
+            redisTemplate.opsForValue().set(stockKey, voucher.getVoucherNumber());
         }
 
-        //加入消息队列
-        sendVoucherSuccessMessage(voucherId);
+        // 2. 加载Lua脚本
+        DefaultRedisScript<Long> script = new DefaultRedisScript<>();
+        ClassPathResource resource = new org.springframework.core.io.ClassPathResource("seckill.lua");
+        script.setScriptSource(new ResourceScriptSource(resource));
+        script.setResultType(Long.class); // 脚本返回单个状态码
 
-        //扣减库存
-        Object o = redisTemplate.opsForList().rightPop(VOUCHER_SUCCESS_STREAM);
-        if (voucherMapper.getvoucherNumber(voucherId) == 0 ){
+        // 3. 执行lua脚本
+        Long result = redisTemplate.execute(
+                script,
+                Collections.emptyList(),
+                String.valueOf(voucherId),
+                String.valueOf(userId)
+        );
+
+        // 4. 处理执行结果
+        if (result == null) {
             return false;
+        }else if (result == 3){
+            System.out.println("库存键不存在");
         }
-        voucherMapper.decrementStock(voucherId);
 
-        //创建用户秒杀卷信息
-        userVoucherMapper.insertUserVoucher(1L,voucherId);
-        return  true;
-    }
-    /**
-     * 发送“秒杀成功”消息到Redis Stream队列
-     * @param voucherId 秒杀券ID（可根据需求补充用户ID、抢购时间等字段）
-     */
-    // 修改消息发送方法，使用 List 的 LPUSH
-    private void sendVoucherSuccessMessage(Long voucherId) {
-        Map<String, Object> message = new HashMap<>();
-        message.put("voucherId", voucherId);
-        message.put("userId", 1); // 确保实现此方法
-        message.put("seckillTime", System.currentTimeMillis());
+        // 5. 根据状态码判断（1-成功，0-库存不足，2-已抢购）
+        boolean success = result.equals(1L);
+        if (success) {
+            // 发送消息到队列，异步处理数据库操作
+            String voucherQueue = "queue:voucher:success";
+            Map<String, Object> message = new HashMap<>();
+            message.put("voucherId", voucherId);
+            message.put("userId", userId);
+            message.put("time", System.currentTimeMillis());
+            redisListQueue.sendMessage(voucherQueue, message);
+        }
 
-        // 关键：使用 List 的 leftPush 发送消息，替代 Stream 的 XADD
-        redisTemplate.opsForList().leftPush(VOUCHER_SUCCESS_STREAM, message);
+        return success;
     }
+
+
+
 
 }
