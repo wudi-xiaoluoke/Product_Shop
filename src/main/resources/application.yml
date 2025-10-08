@@ -3,8 +3,8 @@ server:
 
 spring:
   redis:
-    host: localhost
-    port: 6379
+    host: ${REDIS_HOST:localhost}  # 默认为localhost
+    port: ${REDIS_PORT:6379}       # 默认为6379
     lettuce:
       pool:
         max-active: 8 #最大链接
@@ -22,17 +22,17 @@ spring:
       username: ${sky.datasource.username}
       password: ${sky.datasource.password}
 
-# MyBatis-Plus配置（替换原mybatis配置）
+# MyBatis-Plus配置
 mybatis-plus:
-  mapper-locations: classpath:mapper/**/*.xml  # Mapper XML文件路径（不变，与原一致）
-  type-aliases-package: com.example.product_shop.pojo  # 实体类包路径（不变）
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.example.product_shop.pojo
   configuration:
-    map-underscore-to-camel-case: true  # 自动驼峰命名转换（MP默认开启，可省略）
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl  # 可选：打印SQL日志（调试用）
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
   global-config:
     db-config:
-      id-type: AUTO  # 主键策略（AUTO=自增，与你的Voucher表主键一致）
-      logic-delete-field: isDeleted  # 可选：逻辑删除字段（如用物理删除，可省略）
+      id-type: AUTO
+      logic-delete-field: isDeleted
       logic-delete-value: 1
       logic-not-delete-value: 0
 
@@ -46,14 +46,11 @@ logging:
 
 product:
   jwt:
-    # 设置jwt签名加密时使用的秘钥
-    admin-secret-key: itcast123456
-    # 设置jwt过期时间
+    admin-secret-key: ${JWT_SECRET_KEY:}  # 从环境变量获取JWT密钥
     admin-ttl: 720000000
-    # 设置前端传递过来的令牌名称
     admin-token-name: token
   alioss:
     endpoint: ${sky.alioss.endpoint}
     access-key-id: ${sky.alioss.access-key-id}
     access-key-secret: ${sky.alioss.access-key-secret}
-    bucket-name:  ${sky.alioss.bucket-name}
+    bucket-name: ${sky.alioss.bucket-name}
